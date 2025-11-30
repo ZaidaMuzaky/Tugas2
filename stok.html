@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stok Bahan Ajar - SITTA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-gray-100 min-h-screen">
+  <div id="app">
+    <!-- Header -->
+    <header class="bg-white border-b">
+      <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+        <h1 class="text-lg font-semibold text-gray-800">Stok Bahan Ajar</h1>
+        <nav class="space-x-4 text-sm">
+          <a href="index.html" class="text-gray-600 hover:text-blue-600">Beranda</a>
+          <a href="tracking.html" class="text-gray-600 hover:text-blue-600">Tracking DO</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-6">
+      <section id="stokApp">
+        <!-- Toolbar -->
+        <div class="bg-white rounded-lg shadow-sm p-4 mb-4">
+          <div class="flex flex-wrap gap-3 items-end">
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">UT-Daerah</label>
+              <select v-model="filters.upbjj" class="border rounded px-3 py-2 text-sm">
+                <option value="">Semua</option>
+                <option v-for="u in upbjjList" :key="u">{{u}}</option>
+              </select>
+            </div>
+            <div v-show="filters.upbjj">
+              <label class="block text-xs text-gray-500 mb-1">Kategori</label>
+              <select v-model="filters.kategori" class="border rounded px-3 py-2 text-sm">
+                <option value="">Semua</option>
+                <option v-for="k in filteredKategoriOptions" :key="k">{{k}}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">Urutkan</label>
+              <select v-model="sortBy" class="border rounded px-3 py-2 text-sm">
+                <option value="judul">Judul</option>
+                <option value="qty">Stok</option>
+                <option value="harga">Harga</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 text-sm text-gray-600">
+              <input type="checkbox" v-model="filters.showBelowSafety" class="rounded">
+              <span>Stok Menipis</span>
+            </label>
+            <label class="flex items-center gap-2 text-sm text-gray-600">
+              <input type="checkbox" v-model="filters.showZero" class="rounded">
+              <span>Stok Kosong</span>
+            </label>
+            <button @click="resetFilters" class="text-sm text-gray-500 hover:text-gray-700">Reset</button>
+            <button @click="showAddModal = true" class="ml-auto bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700">
+              + Tambah
+            </button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="bg-white rounded-lg shadow-sm overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-left">
+              <tr>
+                <th class="px-4 py-3 font-medium text-gray-600">Kode</th>
+                <th class="px-4 py-3 font-medium text-gray-600">Judul</th>
+                <th class="px-4 py-3 font-medium text-gray-600">Kategori</th>
+                <th class="px-4 py-3 font-medium text-gray-600">UT-Daerah</th>
+                <th class="px-4 py-3 font-medium text-gray-600">Rak</th>
+                <th class="px-4 py-3 font-medium text-gray-600">Harga</th>
+                <th class="px-4 py-3 font-medium text-gray-600 text-center">Stok</th>
+                <th class="px-4 py-3 font-medium text-gray-600 text-center">Safety</th>
+                <th class="px-4 py-3 font-medium text-gray-600">Status</th>
+                <th class="px-4 py-3 font-medium text-gray-600">Catatan</th>
+                <th class="px-4 py-3"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y">
+              <tr v-for="s in filteredStok" :key="s.kode" class="hover:bg-gray-50">
+                <td class="px-4 py-3 font-mono text-xs">{{s.kode}}</td>
+                <td class="px-4 py-3 font-medium">{{s.judul}}</td>
+                <td class="px-4 py-3 text-gray-600">{{s.kategori}}</td>
+                <td class="px-4 py-3 text-gray-600">{{s.upbjj}}</td>
+                <td class="px-4 py-3 text-gray-500 font-mono text-xs">{{s.lokasiRak}}</td>
+                <td class="px-4 py-3">Rp {{s.harga.toLocaleString('id-ID')}}</td>
+                <td class="px-4 py-3 text-center font-semibold" :class="s.qty === 0 ? 'text-red-600' : s.qty < s.safety ? 'text-orange-500' : 'text-green-600'">{{s.qty}}</td>
+                <td class="px-4 py-3 text-center text-gray-400">{{s.safety}}</td>
+                <td class="px-4 py-3">
+                  <span v-if="s.qty === 0" class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs">Kosong</span>
+                  <span v-else-if="s.qty < s.safety" class="px-2 py-1 bg-orange-100 text-orange-700 rounded text-xs">Menipis</span>
+                  <span v-else class="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">Aman</span>
+                </td>
+                <td class="px-4 py-3 text-gray-500 text-xs"><span v-html="s.catatanHTML"></span></td>
+                <td class="px-4 py-3">
+                  <button @click="startEdit(s)" class="text-blue-600 hover:text-blue-800 text-sm">Edit</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Modal Tambah -->
+        <div v-if="showAddModal" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 modal-enter">
+          <div class="bg-white rounded-lg w-full max-w-md">
+            <div class="px-5 py-4 border-b flex justify-between items-center">
+              <h3 class="font-semibold">Tambah Bahan Ajar</h3>
+              <button @click="showAddModal = false" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+            </div>
+            <form @submit.prevent="addNew" class="p-5 space-y-3">
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">Kode *</label>
+                <input v-model.trim="newItem.kode" class="w-full border rounded px-3 py-2 text-sm" placeholder="EKMA4116" required>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">Judul *</label>
+                <input v-model.trim="newItem.judul" class="w-full border rounded px-3 py-2 text-sm" placeholder="Nama mata kuliah" required>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-sm text-gray-600 mb-1">Kategori *</label>
+                  <select v-model="newItem.kategori" class="w-full border rounded px-3 py-2 text-sm" required>
+                    <option value="">Pilih</option>
+                    <option v-for="k in kategoriList" :key="k">{{k}}</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm text-gray-600 mb-1">UT-Daerah *</label>
+                  <select v-model="newItem.upbjj" class="w-full border rounded px-3 py-2 text-sm" required>
+                    <option value="">Pilih</option>
+                    <option v-for="u in upbjjList" :key="u">{{u}}</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-sm text-gray-600 mb-1">Qty</label>
+                  <input v-model.number="newItem.qty" type="number" min="0" class="w-full border rounded px-3 py-2 text-sm">
+                </div>
+                <div>
+                  <label class="block text-sm text-gray-600 mb-1">Safety</label>
+                  <input v-model.number="newItem.safety" type="number" min="0" class="w-full border rounded px-3 py-2 text-sm">
+                </div>
+                <div>
+                  <label class="block text-sm text-gray-600 mb-1">Harga</label>
+                  <input v-model.number="newItem.harga" type="number" min="0" class="w-full border rounded px-3 py-2 text-sm">
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">Lokasi Rak</label>
+                <input v-model="newItem.lokasiRak" class="w-full border rounded px-3 py-2 text-sm" placeholder="R1-A3">
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">Catatan</label>
+                <textarea v-model="newItem.catatanHTML" rows="2" class="w-full border rounded px-3 py-2 text-sm" placeholder="Catatan tambahan"></textarea>
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button type="button" @click="showAddModal = false" class="flex-1 px-4 py-2 border rounded text-sm hover:bg-gray-50">Batal</button>
+                <button type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">Simpan</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Modal Edit -->
+        <div v-if="editing" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 modal-enter">
+          <div class="bg-white rounded-lg w-full max-w-md">
+            <div class="px-5 py-4 border-b flex justify-between items-center">
+              <h3 class="font-semibold">Edit: {{editing.kode}}</h3>
+              <button @click="cancelEdit" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+            </div>
+            <div class="p-5 space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-sm text-gray-600 mb-1">Qty</label>
+                  <input v-model.number="editing.qty" type="number" min="0" class="w-full border rounded px-3 py-2 text-sm">
+                </div>
+                <div>
+                  <label class="block text-sm text-gray-600 mb-1">Safety</label>
+                  <input v-model.number="editing.safety" type="number" min="0" class="w-full border rounded px-3 py-2 text-sm">
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">Lokasi Rak</label>
+                <input v-model="editing.lokasiRak" class="w-full border rounded px-3 py-2 text-sm">
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">Catatan</label>
+                <textarea v-model="editing.catatanHTML" rows="2" class="w-full border rounded px-3 py-2 text-sm"></textarea>
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button @click="cancelEdit" class="flex-1 px-4 py-2 border rounded text-sm hover:bg-gray-50">Batal</button>
+                <button @click="saveEdit" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">Simpan</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+  <script src="dataBahanAjar.js"></script>
+  <script src="js/stok-app.js"></script>
+</body>
+</html>

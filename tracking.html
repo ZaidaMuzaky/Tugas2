@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tracking DO - SITTA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+  </head>
+  <body class="bg-gray-100 text-gray-800">
+    <div id="app">
+      <!-- Header -->
+      <header class="bg-white border-b">
+        <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+          <h1 class="text-lg font-semibold text-gray-800">Tracking Delivery Order</h1>
+          <nav class="flex gap-4 text-sm">
+            <a href="index.html" class="text-blue-600 hover:underline">Beranda</a>
+            <a href="stok.html" class="text-blue-600 hover:underline">Stok</a>
+          </nav>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main id="trackingApp" class="container mx-auto px-4 py-6">
+        
+        <!-- Toolbar -->
+        <div class="bg-white rounded p-4 mb-4 flex items-center justify-between">
+          <span class="text-sm text-gray-600">Total: <strong>{{ Object.keys(trackingRecords).length }}</strong> Delivery Order</span>
+          <button @click="showAddModal = true" class="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">
+            + Tambah DO
+          </button>
+        </div>
+
+        <!-- DO List -->
+        <div class="space-y-3">
+          <div v-for="(t, key) in trackingRecordsSorted" :key="key" class="bg-white rounded p-4">
+            <div class="flex justify-between items-start mb-3">
+              <div>
+                <div class="text-xs text-gray-500 mb-1">{{ key }}</div>
+                <div class="font-semibold text-gray-800">{{ t.nama }}</div>
+                <div class="text-sm text-gray-600">NIM: {{ t.nim }}</div>
+              </div>
+              <span class="text-xs px-2 py-1 rounded" :class="statusClass(t)">{{ t.status }}</span>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-2 text-sm text-gray-600 mb-3 pb-3 border-b">
+              <div>Ekspedisi: <strong>{{ t.ekspedisi }}</strong></div>
+              <div>Tanggal: <strong>{{ t.tanggalKirim }}</strong></div>
+              <div>Paket: <strong>{{ t.paket }}</strong></div>
+              <div>Total: <strong class="text-green-600">Rp {{ t.total.toLocaleString('id-ID') }}</strong></div>
+            </div>
+            
+            <div>
+              <div class="text-xs font-medium text-gray-700 mb-2">Riwayat Perjalanan:</div>
+              <div v-for="(p, idx) in t.perjalanan" :key="p.waktu" class="flex gap-2 items-start text-xs mb-1">
+                <span class="w-2 h-2 rounded-full mt-1" :class="idx === t.perjalanan.length - 1 ? 'bg-green-500' : 'bg-gray-400'"></span>
+                <div>
+                  <span class="text-gray-500">{{ p.waktu }}</span> - 
+                  <span class="text-gray-700">{{ p.keterangan }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Empty State -->
+          <div v-if="Object.keys(trackingRecords).length === 0" class="bg-white rounded p-8 text-center text-gray-500">
+            <p class="font-medium">Belum ada Delivery Order</p>
+            <p class="text-sm mt-1">Klik tombol "Tambah DO" untuk menambahkan</p>
+          </div>
+        </div>
+
+        <!-- Modal Tambah DO -->
+        <div v-if="showAddModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div class="bg-white rounded-lg w-full max-w-md mx-4 modal-content">
+            <div class="p-4 border-b flex justify-between items-center">
+              <h3 class="font-semibold text-gray-800">Tambah Delivery Order</h3>
+              <button @click="closeAddModal" class="text-gray-500 hover:text-gray-700 text-xl">&times;</button>
+            </div>
+            <form @submit.prevent="addDO" class="p-4 space-y-3">
+              <div>
+                <label class="block text-sm text-gray-700 mb-1">NIM</label>
+                <input v-model.trim="form.nim" placeholder="Contoh: 123456789" class="w-full border rounded p-2 text-sm" required />
+              </div>
+              <div>
+                <label class="block text-sm text-gray-700 mb-1">Nama Lengkap</label>
+                <input v-model.trim="form.nama" placeholder="Nama mahasiswa" class="w-full border rounded p-2 text-sm" required />
+              </div>
+              <div>
+                <label class="block text-sm text-gray-700 mb-1">Ekspedisi</label>
+                <select v-model="form.ekspedisi" class="w-full border rounded p-2 text-sm" required>
+                  <option value="">-- Pilih Ekspedisi --</option>
+                  <option v-for="p in pengirimanList" :key="p.kode" :value="p.nama">{{ p.nama }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-700 mb-1">Paket Bahan Ajar</label>
+                <select v-model="form.paket" @change="onPaketChange" class="w-full border rounded p-2 text-sm" required>
+                  <option value="">-- Pilih Paket --</option>
+                  <option v-for="p in paket" :key="p.kode" :value="p.kode">{{ p.kode }} - {{ p.nama }}</option>
+                </select>
+              </div>
+              <div v-if="selectedPaket" class="bg-gray-50 p-3 rounded text-sm">
+                <p><span class="text-gray-600">Isi:</span> <strong>{{ selectedPaket.isi.join(', ') }}</strong></p>
+                <p><span class="text-gray-600">Harga:</span> <strong class="text-green-600">Rp {{ selectedPaket.harga.toLocaleString('id-ID') }}</strong></p>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-700 mb-1">Tanggal Kirim</label>
+                <input v-model="form.tanggalKirim" type="date" class="w-full border rounded p-2 text-sm" required />
+              </div>
+              <div>
+                <label class="block text-sm text-gray-700 mb-1">Total Harga</label>
+                <input :value="'Rp ' + form.total.toLocaleString('id-ID')" class="w-full border rounded p-2 text-sm bg-gray-50" readonly />
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">Simpan</button>
+                <button type="button" @click="closeAddModal" class="px-4 py-2 bg-gray-200 text-gray-700 rounded text-sm hover:bg-gray-300">Batal</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+      </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+    <script src="dataBahanAjar.js"></script>
+    <script src="js/tracking-app.js"></script>
+  </body>
+</html>

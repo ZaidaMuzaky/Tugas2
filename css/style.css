@@ -1,0 +1,20 @@
+/* Simple & Clean Styles */
+body { 
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+/* Simple focus state */
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+/* Modal animation - simple */
+.modal-enter {
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
